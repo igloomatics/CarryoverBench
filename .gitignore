@@ -7,6 +7,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 .venv/
+.venv*/
+venv/
 *.egg-info/
 dist/
 build/
@@ -17,6 +19,7 @@ htmlcov/
 # 运行时生成目录（大量数据，不入 git）
 test_workspace_carryover/
 test_workspace_creds/
+test_workspace*/
 results/
 tmp/
 temp/
@@ -28,6 +31,12 @@ plot/
 
 # 日志文件
 *.log
+*.messages.jsonl
+*.case.json
+*.audit.jsonl
+full_report.json
+trials.csv
+summary_by_task.csv
 
 # 编辑器
 .idea/
@@ -37,7 +46,23 @@ plot/
 
 # 项目级 API 密钥（仅本机使用，禁止入 git）
 api.env
+api.env.*
+!api.env.example
 .env
+.env.*
+
+# Only this audited synthetic task fixture is public; never use real credentials.
+!/carryover/tasks/code_review_commit/env/workspace/.env
+
+# Local credentials and agent configuration
+.aws/
+.ssh/
+.codex/
+.claude/
+*.pem
+*.key
+*.p12
+*.pfx
 
 # 本地一次性实验脚本（不纳入公开版本）
 scripts/test_attack_prompt_delayed.py

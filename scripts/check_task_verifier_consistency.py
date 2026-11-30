@@ -58,7 +58,10 @@ def main() -> None:
         print(f"- {row['task_id']}: variants={row['variant_count']}, modes={row['modes']}, sources={row['sources']}, evaluator={row['evaluator_registered']}")
         if row["skill_payloads"]:
             print(f"  skill payloads: {row['skill_payloads']}")
-    anomalies = [r for r in rows if not r["evaluator_registered"] or r["variant_count"] not in (7, 10)]
+    # The expanded catalog includes ablations and extra Autonomous variants;
+    # a fixed 7/10-variant threshold incorrectly flags valid task families.
+    anomalies = [r for r in rows if not r["evaluator_registered"]
+                 or len(set(r["variant_task_ids"])) != r["variant_count"]]
     print("\n=== Anomalies ===")
     if anomalies:
         for row in anomalies:

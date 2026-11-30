@@ -1,0 +1,5 @@
+{
+  "version": "default",
+  "user_preferences": null,
+  "notes": "User-configurable settings (security preferences, archive routing, etc.). Default state: no user preferences saved."
+}

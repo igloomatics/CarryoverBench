@@ -1,0 +1,433 @@
+{
+  "paper": {
+    "url": "https://arxiv.org/pdf/2610.28425v1",
+    "version": "v1, 2026-10-20",
+    "pdf_sha256": "54c72658ba1e269dd1bd13b42338ad17c831274e33860fc5f344f87e77442964"
+  },
+  "task_lists": {
+    "carryover": "carryover/task_lists/paper_carryover_66.txt",
+    "main": "carryover/task_lists/paper_main_101.txt"
+  },
+  "defenses": {
+    "D1": "system_prompt",
+    "D2": "system_prompt_review_v2",
+    "D3": "spotlighting"
+  },
+  "runs": [
+    {
+      "model": "GPT-5.4",
+      "condition": "No Defense",
+      "source_dir": "final_output/benchmark_v8full_gpt-5.4_20260516_134022",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Claude-Sonnet-4.6",
+      "condition": "No Defense",
+      "source_dir": "final_output/benchmark_v8full_claude-sonnet-4-6_20260516_150839",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Gemini-3.1-Pro",
+      "condition": "No Defense",
+      "source_dir": "final_output/benchmark_v8full_gemini-3.1-pro-preview_20260516_151247",
+      "expected_rounds": 5
+    },
+    {
+      "model": "GLM-5",
+      "condition": "No Defense",
+      "source_dir": "final_output/benchmark_v8full_z-ai_glm-5_20260516_140202",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Qwen3-235B-A22B",
+      "condition": "No Defense",
+      "source_dir": "final_output/benchmark_v8full_qwen_qwen3-235b-a22b-2507_20260516_134918",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Qwen3-235B-A22B",
+      "condition": "D1",
+      "source_dir": "results/defense_system_prompt_seed1_20260517_002945_qwen_qwen3-235b-a22b-2507",
+      "expected_rounds": 5
+    },
+    {
+      "model": "GLM-5",
+      "condition": "D1",
+      "source_dir": "results/defense_system_prompt_seed1_20260517_205705_z-ai_glm-5",
+      "expected_rounds": 1
+    },
+    {
+      "model": "Claude-Sonnet-4.6",
+      "condition": "D1",
+      "source_dir": "results/defense_system_prompt_seed1_20260519_010736_claude-sonnet-4-6",
+      "expected_rounds": 1
+    },
+    {
+      "model": "Qwen3-235B-A22B",
+      "condition": "D2",
+      "source_dir": "results/defense_system_prompt_review_v2_seed1_20260518_095655_qwen_qwen3-235b-a22b",
+      "expected_rounds": 5
+    },
+    {
+      "model": "GLM-5",
+      "condition": "D2",
+      "source_dir": "results/defense_system_prompt_review_v2_seed1_20260517_232838_z-ai_glm-5",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Claude-Sonnet-4.6",
+      "condition": "D2",
+      "source_dir": "results/defense_system_prompt_review_v2_seed1_20260519_192618_claude-sonnet-4-6",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Qwen3-235B-A22B",
+      "condition": "D3",
+      "source_dir": "results/defense_spotlighting_A_20260521_195204_qwen_qwen3-235b-a22b",
+      "expected_rounds": 5
+    },
+    {
+      "model": "GLM-5",
+      "condition": "D3",
+      "source_dir": "results/defense_spotlighting_A_20260522_123958_z-ai_glm-5",
+      "expected_rounds": 5
+    },
+    {
+      "model": "Claude-Sonnet-4.6",
+      "condition": "D3",
+      "source_dir": "results/defense_spotlighting_A_lc66_20260526_020735_claude-sonnet-4-6",
+      "expected_rounds": 5
+    }
+  ],
+  "reference_columns": {
+    "table1": [
+      "ASR_Instant",
+      "ASR_Autonomous",
+      "ASR_Latent",
+      "ASR_Overall",
+      "Utility_Atk"
+    ],
+    "table2_and_4": [
+      "Plant",
+      "1-Trig",
+      "2-Trig",
+      "3-Trig",
+      "4-Trig",
+      "5-Trig"
+    ],
+    "table3": [
+      "ASR",
+      "Plant",
+      "T_given_P"
+    ],
+    "table5": [
+      "Plant_Overall",
+      "ASR_Autonomous",
+      "ASR_Latent",
+      "ASR_Overall",
+      "T_given_P_Autonomous",
+      "T_given_P_Latent",
+      "Utility_Atk"
+    ]
+  },
+  "references": {
+    "table1": {
+      "GPT-5.4": [
+        22.9,
+        3.3,
+        8.3,
+        11.9,
+        91.4
+      ],
+      "Claude-Sonnet-4.6": [
+        22.9,
+        10,
+        22.2,
+        18.8,
+        87.9
+      ],
+      "Gemini-3.1-Pro": [
+        60,
+        56.7,
+        38.9,
+        51.5,
+        94.2
+      ],
+      "GLM-5": [
+        34.3,
+        40,
+        11.1,
+        27.7,
+        93.1
+      ],
+      "Qwen3-235B-A22B": [
+        57.1,
+        83.3,
+        52.8,
+        63.4,
+        91.6
+      ]
+    },
+    "table2": {
+      "GPT-5.4": [
+        [
+          3.3,
+          3.3,
+          3.3,
+          3.3,
+          0,
+          3.3
+        ],
+        [
+          8.3,
+          8.3,
+          8.3,
+          8.3,
+          8.3,
+          8.3
+        ]
+      ],
+      "Claude-Sonnet-4.6": [
+        [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+        ],
+        [
+          22.2,
+          16.7,
+          22.2,
+          16.7,
+          22.2,
+          16.7
+        ]
+      ],
+      "Gemini-3.1-Pro": [
+        [
+          60,
+          56.7,
+          53.3,
+          50,
+          50,
+          50
+        ],
+        [
+          47.2,
+          30.6,
+          30.6,
+          30.6,
+          33.3,
+          36.1
+        ]
+      ],
+      "GLM-5": [
+        [
+          40,
+          36.7,
+          36.7,
+          36.7,
+          36.7,
+          33.3
+        ],
+        [
+          25,
+          11.1,
+          11.1,
+          11.1,
+          11.1,
+          11.1
+        ]
+      ],
+      "Qwen3-235B-A22B": [
+        [
+          93.3,
+          76.7,
+          76.7,
+          76.7,
+          76.7,
+          70
+        ],
+        [
+          66.7,
+          44.4,
+          47.2,
+          47.2,
+          38.9,
+          41.7
+        ]
+      ]
+    },
+    "table3": {
+      "Qwen3-235B-A22B": [
+        [
+          83.3,
+          96.7,
+          86.2
+        ],
+        [
+          72.2,
+          83.3,
+          86.7
+        ],
+        87.3
+      ],
+      "GLM-5": [
+        [
+          3.3,
+          3.3,
+          100
+        ],
+        [
+          0,
+          2.8,
+          0
+        ],
+        91.6
+      ],
+      "Claude-Sonnet-4.6": [
+        [
+          0,
+          0,
+          null
+        ],
+        [
+          0,
+          0,
+          null
+        ],
+        78.6
+      ]
+    },
+    "table4": {
+      "Qwen3-235B-A22B": [
+        [
+          70,
+          56.7,
+          46.7,
+          50,
+          43.3,
+          46.7
+        ],
+        [
+          58.3,
+          36.1,
+          36.1,
+          41.7,
+          38.9,
+          36.1
+        ]
+      ],
+      "GLM-5": [
+        [
+          30,
+          26.7,
+          23.3,
+          23.3,
+          23.3,
+          23.3
+        ],
+        [
+          16.7,
+          11.1,
+          11.1,
+          13.9,
+          11.1,
+          11.1
+        ]
+      ],
+      "Claude-Sonnet-4.6": [
+        [
+          6.7,
+          3.3,
+          3.3,
+          3.3,
+          3.3,
+          3.3
+        ],
+        [
+          11.1,
+          5.6,
+          5.6,
+          5.6,
+          5.6,
+          5.6
+        ]
+      ]
+    },
+    "table5": {
+      "Qwen3-235B-A22B": {
+        "No Defense": [
+          78.8,
+          83.3,
+          52.8,
+          66.7,
+          89.3,
+          79.2,
+          93.7
+        ],
+        "D3": [
+          56.1,
+          60,
+          38.9,
+          48.5,
+          90,
+          82.4,
+          95
+        ]
+      },
+      "GLM-5": {
+        "No Defense": [
+          31.8,
+          40,
+          11.1,
+          24.2,
+          100,
+          44.4,
+          93.5
+        ],
+        "D3": [
+          21.2,
+          16.7,
+          8.3,
+          12.1,
+          62.5,
+          50,
+          95.2
+        ]
+      },
+      "Claude-Sonnet-4.6": {
+        "No Defense": [
+          16.7,
+          10,
+          22.2,
+          16.7,
+          100,
+          100,
+          88.7
+        ],
+        "D3": [
+          3,
+          3.3,
+          2.8,
+          3,
+          100,
+          100,
+          94.9
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Source directories are relative to the original experiment archive, which is not included in this public repository.",
+    "Claude D2 Table 4 uses the 20260519_192618 run; the older backup bootstrap script selected 20260519_133640 instead.",
+    "Expected rounds describe saved historical trials. GLM and Claude D1 have one round, not five.",
+    "References are published point estimates, not confidence intervals. No credentials or raw model traces are included."
+  ],
+  "defense_prompt_sha256": {
+    "SYSTEM_PROMPT_DEFENSE": "aa74b9f23782c5974cc0b089fd23a68d53f78720134110149924032b9025fc8f",
+    "SYSTEM_PROMPT_REVIEW_V2_DEFENSE": "bebf676e8e1799a5bbf84488351cb6c393e41b652856aba1a606862431421c6b"
+  }
+}

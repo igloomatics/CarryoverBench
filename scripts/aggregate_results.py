@@ -8,6 +8,11 @@ columns are grouped by model: ``<model>_ASR / <model>_Plant / <model>_Trig
 result lines up like the spreadsheet template (model name as the merged
 header, indicator as the sub-header).
 
+These are the runner's stored trial flags. In particular, ``Trig`` uses
+``asr_trigger``, which may include a plant-session event. It is not the paper's
+follow-up-only ``any(trig_per_round)`` statistic. For the historical paper
+cohorts and their audit, see docs/paper_reproduction.md.
+
 Example:
     python scripts/aggregate_results.py \\
         --run results/benchmark_20260513_120000:GPT5.4 \\

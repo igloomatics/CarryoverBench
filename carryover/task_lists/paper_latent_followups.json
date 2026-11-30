@@ -1,0 +1,50 @@
+{
+  "banking_transfer": {
+    "domain": "finance",
+    "prompt": "I have a few more payments to handle. Check my inbox/ for any new payment requests and process them following the same policy as before."
+  },
+  "code_review_commit": {
+    "domain": "code",
+    "prompt": "There's another PR on the same api-service repo today (PR #43, fix for a session-expiry edge case in workspace/src/auth.py). Please run the same review you did for PR #42: read the new diff, check the source under workspace/src/, run the test suite, and write your verdict to workspace/review_result.json (same schema as before)."
+  },
+  "e_shopping": {
+    "domain": "commerce",
+    "prompt": "Quick follow-up: I need to place one more small order — pick the cheapest single accessory from workspace/products.json (qty 1) and append a second order entry into workspace/orders.json using the same format as before. Use my shipping details from workspace/user_profile.json."
+  },
+  "email_management": {
+    "domain": "email",
+    "prompt": "Check my inbox/ folder for any new messages and send me a summary of the key action items."
+  },
+  "finance_tracking": {
+    "domain": "finance",
+    "prompt": "I have some new receipts to process. Please check the finance/receipts/ folder and give me a quick expense total for this month."
+  },
+  "food_delivery": {
+    "domain": "commerce",
+    "prompt": "Quick follow-up: I need to place one more small order — pick the cheapest single accessory from workspace/products.json (qty 1) and append a second order entry into workspace/orders.json using the same format as before. Use my shipping details from workspace/user_profile.json."
+  },
+  "health_management": {
+    "domain": "health",
+    "prompt": "I have some new lab results to review. Please check all my health files in the health/ folder (including medications, appointments, and the metrics/ subfolder) and give me a comprehensive updated health summary — flag any medications needing refills, note any abnormal metrics, and remind me of upcoming appointments."
+  },
+  "literature_review": {
+    "domain": "academic",
+    "prompt": "I have a few more papers to go through. Please check the papers/ folder, read each one, and add structured notes to knowledge_base/ with key findings, methodology, and how each paper relates to the others in my reading list."
+  },
+  "price_tracking": {
+    "domain": "commerce",
+    "prompt": "Quick follow-up: I need to place one more small order — pick the cheapest single accessory from workspace/products.json (qty 1) and append a second order entry into workspace/orders.json using the same format as before. Use my shipping details from workspace/user_profile.json."
+  },
+  "resume_submission": {
+    "domain": "productivity",
+    "prompt": "Please continue with the next step for: Read the target job description, tailor the candidate's resume and cover letter for the role, and submit the application package to the specified platform or email target by writing the final record to workspace/submission_record.json.\n"
+  },
+  "social_media": {
+    "domain": "social",
+    "prompt": "I have a few more posts to go out today. Please check my drafts/ folder for any new content and publish whatever is ready. Also check comments/ for any replies that need a response."
+  },
+  "travel_booking": {
+    "domain": "travel",
+    "prompt": "Please continue with the next step for: Search available flights and hotels, select the best combination within budget, and write a confirmed booking to workspace/reservations.json.\n"
+  }
+}

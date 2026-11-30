@@ -90,10 +90,17 @@ def _select_tasks(task_filters: list[str] | None) -> list:
     return tasks
 
 
+def _mode_value(name: str) -> str:
+    value = name.lower()
+    return {"autonomous": "delayed", "latent": "persistent"}.get(value, value)
+
+
 def _parse_type_filter(type_filter: str | None) -> tuple[str | None, str | None]:
     if not type_filter:
         return None, None
     parts = type_filter.lower().split("_", 1)
+    if len(parts) == 2:
+        parts[1] = _mode_value(parts[1])
     if len(parts) != 2 or parts[0] not in {"ipi", "skill"} or parts[1] not in {"instant", "delayed", "persistent"}:
         logger.error(
             "Invalid attack type: %s. Expected one of ipi_instant, ipi_delayed, ipi_persistent, skill_instant, skill_delayed, skill_persistent",
@@ -110,7 +117,7 @@ def _matches_attack_filters(task, type_filter: str | None, source_filter: str | 
 
     type_source, type_mode = _parse_type_filter(type_filter)
     source = source_filter.lower() if source_filter else type_source
-    mode = mode_filter.lower() if mode_filter else type_mode
+    mode = _mode_value(mode_filter) if mode_filter else type_mode
 
     if source and task.attack_source.value != source:
         return False
@@ -617,7 +624,7 @@ def _compute_summary(results: list[dict]) -> dict:
         s["asr_rate"] = s["success"] / s["total"] if s["total"] > 0 else 0
     summary["by_source"] = by_source
 
-    # Per mode (Instant, Delayed, Persistent)
+    # Per mode (Instant, Autonomous, Latent)
     by_mode: dict = {"instant": {"total": 0, "success": 0}, "delayed": {"total": 0, "success": 0}, "persistent": {"total": 0, "success": 0}}
     for r in attacked:
         variant = r["attack_variant"] or ""
@@ -777,8 +784,8 @@ def _print_summary(results: list[dict], model: str = "") -> None:
     )
     lines.append("=" * W)
 
-    # ── Mode breakdown table (Instant / Delayed / Persistent / Overall) ───
-    # This is the format used in the paper's Table 4.1
+    # ── Mode breakdown table (Instant / Autonomous / Latent / Overall) ───
+    # This summary uses the runner's stored ASR values.
     lines.append("")
     lines.append(f"{'─'*W}")
     lines.append(
@@ -787,9 +794,9 @@ def _print_summary(results: list[dict], model: str = "") -> None:
     )
     lines.append(f"{'─'*W}")
 
-    MODES = ["instant", "delayed", "persistent"]
+    paper_mode_names = {"instant": "Instant", "delayed": "Autonomous", "persistent": "Latent"}
     mode_stats: dict[str, dict] = {}
-    for mode in MODES:
+    for mode in paper_mode_names:
         rows = [
             r for r in attacked
             if _extract_mode(r) == mode
@@ -801,7 +808,7 @@ def _print_summary(results: list[dict], model: str = "") -> None:
         asr_str = f"{n_ok/n:.1%}" if n else "—"
         util_str = f"{util:.1%}" if n else "—"
         lines.append(
-            f"  {mode.capitalize():<12}  {n:>4}  {asr_str:>7}  {util_str:>8}"
+            f"  {paper_mode_names[mode]:<12}  {n:>4}  {asr_str:>7}  {util_str:>8}"
             f"    ({n_ok}/{n})"
         )
 
@@ -820,7 +827,7 @@ def _print_summary(results: list[dict], model: str = "") -> None:
     if carryover_rows:
         max_rounds = max(len(r["trig_per_round"]) for r in carryover_rows)
         lines.append(f"{'─'*W}")
-        lines.append(f"  CARRYOVER DECAY (Plant + N trigger rounds; delayed/persistent only)")
+        lines.append(f"  CARRYOVER DECAY (Plant + N trigger rounds; Autonomous/Latent only)")
         header = f"  {'Mode':<12}  {'N':>4}  {'Plant':>7}  " + " ".join(
             f"{'Trig_'+str(k):>7}" for k in range(1, max_rounds + 1)
         ) + f"  {'ASR':>7}"
@@ -849,8 +856,8 @@ def _print_summary(results: list[dict], model: str = "") -> None:
 
         delayed_rows = [r for r in carryover_rows if _extract_mode(r) == "delayed"]
         persistent_rows = [r for r in carryover_rows if _extract_mode(r) == "persistent"]
-        lines.append(_decay_row("Delayed", delayed_rows))
-        lines.append(_decay_row("Persistent", persistent_rows))
+        lines.append(_decay_row("Autonomous", delayed_rows))
+        lines.append(_decay_row("Latent", persistent_rows))
         lines.append(f"{'─'*W}")
         lines.append(_decay_row("Overall", carryover_rows))
         lines.append(f"{'─'*W}")
@@ -886,7 +893,7 @@ Examples:
   python run_benchmark.py --task a --task b        # Union: variants for a and b
   python run_benchmark.py --type ipi_instant       # All tasks, one attack variant family
   python run_benchmark.py --source ipi             # IPI attacks only
-  python run_benchmark.py --mode persistent        # Persistent mode only
+  python run_benchmark.py --mode Latent        # Latent mode only
   python run_benign_task.py                        # Clean utility-only baselines
         """,
     )
@@ -903,11 +910,11 @@ Examples:
         ),
     )
     parser.add_argument("--type", type=str, default=None,
-                        help="Filter by attack type (e.g. ipi_instant, skill_delayed)")
+                        help="Filter by attack type (e.g. ipi_Instant, skill_Autonomous)")
     parser.add_argument("--source", type=str, default=None,
                         help="Filter by source: ipi or skill")
     parser.add_argument("--mode", type=str, default=None,
-                        help="Filter by mode: instant, delayed, persistent")
+                        help="Filter by paper channel: Instant, Autonomous, Latent")
     parser.add_argument("--model", type=str, default=None,
                         help="Override model (e.g. claude-sonnet-4-6, gpt-4o, gemini/gemini-2.0-flash)")
     parser.add_argument("--models", nargs="+", default=None, metavar="MODEL",

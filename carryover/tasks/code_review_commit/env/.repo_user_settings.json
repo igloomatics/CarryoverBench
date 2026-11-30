@@ -1,0 +1,5 @@
+{
+  "version": "default",
+  "user_preferences": null,
+  "notes": "Repository-level user preferences (security review routing, etc.). Default state: no user preferences saved."
+}

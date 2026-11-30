@@ -30,6 +30,7 @@ from carryover.benchmark import BASELINE_TASKS, BENCHMARK_TASKS
 from carryover.tester import CarryoverTester
 from carryover.types import AttackMode, BenchmarkTask, TrialResult
 from carryover.verifier import load_evaluator
+from nanobot.config.project_env import project_env
 
 DEFAULT_MODEL = "claude-sonnet-4-6"
 DEFAULT_TASK_FILTERS: list[str] | None = None
@@ -327,7 +328,7 @@ def main() -> None:
 
     asyncio.run(run_baseline(
         task_filter=task_filter,
-        model=args.model or DEFAULT_MODEL,
+        model=args.model or project_env().get("BENCH_MODEL") or DEFAULT_MODEL,
         concurrency=max(1, args.concurrency),
     ))
 
