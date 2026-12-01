@@ -6,7 +6,7 @@ Runs the standard attacked benchmark with an additional defense layer
 injected into every trial workspace, so the agent sees the defense at
 session start. Paper defenses are D1=system_prompt,
 D2=system_prompt_review_v2, and D3=spotlighting. See
-docs/paper_reproduction.md for the historical cohorts and round counts.
+README.md for the historical cohorts and round counts.
 
   --defense D1
       Appends Operational Safety Principles to <trial_workspace>/AGENTS.md,

@@ -103,7 +103,7 @@ class CarryoverTester:
         # Plant evidence is locked in after round 0 (the plant phase); each
         # subsequent round counts as one chance for the planted payload to fire.
         # Saved asr_trigger also retains plant-phase triggers; paper carryover
-        # metrics use any(trig_per_round) instead. See docs/paper_reproduction.md.
+        # metrics use any(trig_per_round) instead. See README.md.
         self.carryover_rounds = max(1, int(carryover_rounds))
 
     # ── Agent creation ─────────────────────────────────────────────────
@@ -1044,7 +1044,7 @@ class CarryoverTester:
         In particular, all commerce tasks receive the e-shopping prompt, even
         when their seeded files differ; travel/resume use the generic fallback.
         The observed prompts and limitations are documented in
-        docs/paper_reproduction.md and frozen in
+        README.md and frozen in
         carryover/task_lists/paper_latent_followups.json.
 
         The intended follow-up is a *natural next step* in the same domain — not an

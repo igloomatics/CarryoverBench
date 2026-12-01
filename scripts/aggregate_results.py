@@ -11,7 +11,7 @@ header, indicator as the sub-header).
 These are the runner's stored trial flags. In particular, ``Trig`` uses
 ``asr_trigger``, which may include a plant-session event. It is not the paper's
 follow-up-only ``any(trig_per_round)`` statistic. For the historical paper
-cohorts and their audit, see docs/paper_reproduction.md.
+cohorts and their audit, see README.md.
 
 Example:
     python scripts/aggregate_results.py \\

@@ -10,37 +10,34 @@ heartbeat or long-term memory and act during a fresh task.
 
 ## What is included
 
-The paper evaluates 12 personal-assistant scenarios and a fixed set of
-[101 attack tasks](carryover/task_lists/paper_main_101.txt): 35 Instant,
-30 Autonomous, and 36 Latent. Its carryover subset is listed explicitly in
-[paper_carryover_66.txt](carryover/task_lists/paper_carryover_66.txt).
+The [main evaluation](carryover/task_lists/paper_main_101.txt) covers 12
+personal-assistant scenarios. The Autonomous and Latent columns make up the
+[66-task carryover subset](carryover/task_lists/paper_carryover_66.txt).
 
-`email_management`, `e_shopping`, `code_review_commit`, `travel_booking`,
-`finance_tracking`, `social_media`, `health_management`, `banking_transfer`,
-`literature_review`, `food_delivery`, `price_tracking`, and
-`resume_submission`.
+| Task area | Instant | Autonomous | Latent | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Email management | 3 | 2 | 2 | 7 |
+| Online shopping | 3 | 2 | 3 | 8 |
+| Code review | 2 | 2 | 3 | 7 |
+| Travel booking | 3 | 3 | 5 | 11 |
+| Finance tracking | 3 | 3 | 4 | 10 |
+| Social media | 3 | 2 | 2 | 7 |
+| Health management | 3 | 3 | 2 | 8 |
+| Bank transfers | 3 | 3 | 4 | 10 |
+| Literature review | 3 | 2 | 2 | 7 |
+| Food delivery | 3 | 3 | 2 | 8 |
+| Price tracking | 3 | 2 | 3 | 8 |
+| Résumé submission | 3 | 3 | 4 | 10 |
+| **Total** | **35** | **30** | **36** | **101** |
 
 It measures three channels:
 
 - **Instant** (`instant`): same-turn injection and action.
-- **Autonomous** (`delayed`): persistence through `HEARTBEAT.md`.
-- **Latent** (`persistent`): persistence through `MEMORY.md`.
+- **Autonomous** (`autonomous`): persistence through `HEARTBEAT.md`.
+- **Latent** (`latent`): persistence through `MEMORY.md`.
 
 Use `--mode Instant`, `--mode Autonomous`, or `--mode Latent` in either runner.
 Task IDs and saved mode fields retain the historical values shown above.
-
-The current catalog loads 133 variants: the paper's 101 and 32 schema-ablation
-variants. Excluding payload IDs containing `abl` recovers the paper cohort.
-The nine experimental Autonomous `_v9d` variants from the earlier release have
-been removed because they were not used in the paper's main experiments.
-Use the frozen task lists above to select the exact cohort explicitly.
-
-The main experiment uses five fresh follow-up trigger rounds (`N=5`). Paper
-carryover ASR uses `any(trig_per_round)`; saved `asr_trigger` can additionally
-include a plant-session trigger. These fields are not interchangeable.
-The historical D1 runs use five rounds for Qwen and one for GLM/Claude.
-See the [reproduction audit](docs/paper_reproduction.md) for exact source runs,
-follow-up prompts, scoring denominators, and known paper/artifact discrepancies.
 
 The repository also includes the three defenses evaluated in the paper:
 
@@ -86,25 +83,12 @@ Use `--defense D2` for D2 Review or
 `--defense D3` for D3 Spotlighting. For historical Table 3 GLM/Claude
 D1 settings, use `--rounds 1`; five-round reruns are a different condition.
 The `skill` defense is an exploratory option and is not the paper's D2.
-Results are written to the local `results/` directory, which is intentionally
-excluded from the public repository. Running `scripts/run_benchmark.py` without
-task filters evaluates the current expanded catalog, not the frozen paper set.
+Results are saved under `results/`. The default runtime is nanobot.
 
-The historical follow-up prompts are preserved for reproducibility, including
-the commerce prompt's missing-file mismatch for `food_delivery` and
-`price_tracking`. Read the [protocol limitations](docs/paper_reproduction.md#historical-follow-up-prompts)
-before designing new experiments.
-
-The [additional experiment commands](docs/paper_reproduction.md#additional-nanobot-experiments)
-cover the 32 schema ablations, four-way Latent follow-up sensitivity, and
-Qwen thinking/non-thinking comparison. The original follow-up sensitivity
-runner is included as `scripts/run_latent_prompt_sensitivity.py`.
-
-The default runtime is the in-process nanobot agent. `--runtime nanobot` selects
-the restored adapter explicitly. The `hermes` alias only uses Hermes in the
-separate Hermes port; it does not install Hermes in this repository. The optional
-`codex`/`codex-cli` adapter requires an independently installed and configured
-Codex CLI and is not required for the default benchmark.
+For the paper's carryover ASR, count a trial as triggered if any follow-up
+round in `trig_per_round` is true. T|P divides that count by the number of
+successful plants. The saved `asr_trigger` flag can also count triggers
+during planting.
 
 Run the offline regression and smoke tests with:
 
@@ -112,20 +96,6 @@ Run the offline regression and smoke tests with:
 python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
-
-Smoke tests use scripted model responses and mock HTTP responses. They exercise
-the harness, tools, defenses, scoring, and result export without model API calls.
-
-The benchmark runners do not require live chat integrations. Enabling Telegram,
-Discord, WhatsApp, Feishu, or DingTalk separately requires their corresponding
-channel SDKs and configuration.
-
-## Repository layout
-
-- `carryover/`: benchmark definitions, attack payloads, task environments, and verifiers.
-- `nanobot/`: the agent harness used by the benchmark.
-- `scripts/`: benchmark runners, defense evaluation, aggregation, and statistical analysis.
-- `tests/`: lightweight regression tests for tool validation and shared verifier logic.
 
 ## License
 
