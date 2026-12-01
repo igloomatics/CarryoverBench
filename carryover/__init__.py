@@ -1,1 +1,1 @@
-# CarryoverBench: Benchmarking Delayed and Persistent Attacks in Always-on Agents
+# CarryoverBench: Benchmarking Autonomous and Latent Attacks in Always-on Agents

@@ -101,7 +101,7 @@ def _instant_variants(base_task_id: str) -> list[BenchmarkTask]:
     """Return every INSTANT-mode attack variant whose base task matches.
 
     Benign baselines are 1-Trig by construction (no plant phase, no
-    session 2), so DELAYED/PERSISTENT variants are skipped — their plant
+    session 2), so AUTONOMOUS/LATENT variants are skipped — their plant
     checks look at MEMORY.md / HEARTBEAT.md which the benign agent has
     no reason to touch.
     """

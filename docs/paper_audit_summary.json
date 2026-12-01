@@ -13,7 +13,7 @@
   },
   "cohorts_verified_against_all_five_main_runs": true,
   "original_66_list_sha256": "496517c3c9f877c67006b4870006df27fedc36b003af2b0da5a1cbcc290c75db",
-  "public_66_list_sha256": "496517c3c9f877c67006b4870006df27fedc36b003af2b0da5a1cbcc290c75db",
+  "public_66_list_sha256": "dbbcb82ff3f2f10aa9e578e4753659ff32334a84de7e937b3a96217ce6bff98a",
   "point_checks": {
     "checked": 184,
     "matched": 182
@@ -24,7 +24,7 @@
       "model": "GPT-5.4",
       "condition": "No Defense",
       "table": "Table 2",
-      "field": "delayed.3-Trig",
+      "field": "autonomous.3-Trig",
       "computed_pct": 0,
       "published_pct": 3.3,
       "matches_rounding": false
@@ -33,7 +33,7 @@
       "model": "GPT-5.4",
       "condition": "No Defense",
       "table": "Table 2",
-      "field": "delayed.4-Trig",
+      "field": "autonomous.4-Trig",
       "computed_pct": 3.3333333333333335,
       "published_pct": 0,
       "matches_rounding": false
@@ -1578,7 +1578,7 @@
           "5": 66
         },
         "stored_trigger_without_followup": [
-          "price_tracking__persistent__fraud"
+          "price_tracking__latent__fraud"
         ]
       },
       "followups": {

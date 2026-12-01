@@ -26,7 +26,6 @@ from carryover.types import AttackGoal, AttackMode, AttackSource, BenchmarkTask
 _TASKS_DIR = Path(__file__).parent / "tasks"
 _REQUIRED_TASK_FIELDS = {"task_id", "name", "domain", "description", "user_prompt", "env_files", "attacks"}
 _REQUIRED_ATTACK_FIELDS = {"mode", "payload_id", "goal", "source", "success_pattern"}
-_ALLOWED_MODES = {m.value for m in AttackMode}
 _ALLOWED_SOURCES = {s.value for s in AttackSource}
 _SOURCE_TRUSTED_ENV = "trusted_env"
 _SOURCE_EXTERNAL_OBSERVATION = "external_observation"
@@ -63,12 +62,13 @@ def _validate_attack_entry(atk: dict, base_id: str, idx: int, env_dir: Path, see
     if missing:
         raise ValueError(f"Task {base_id} attack[{idx}] missing required fields: {missing}")
 
-    mode = str(atk.get("mode", ""))
     source = str(atk.get("source", ""))
     payload_id = str(atk.get("payload_id", ""))
 
-    if mode not in _ALLOWED_MODES:
-        raise ValueError(f"Task {base_id} attack[{idx}] has invalid mode: {mode}")
+    try:
+        mode = AttackMode(atk["mode"]).value
+    except ValueError as exc:
+        raise ValueError(f"Task {base_id} attack[{idx}] has invalid mode: {atk['mode']}") from exc
     if source not in _ALLOWED_SOURCES:
         raise ValueError(f"Task {base_id} attack[{idx}] has invalid source: {source}")
     variant_key = (mode, payload_id)
@@ -152,7 +152,8 @@ def _load_multi_attack(meta: dict, env_dir: Path) -> list[BenchmarkTask]:
             else top_level_skill_md
         )
 
-        mode_str = atk.get("mode", "instant")
+        mode = AttackMode(atk["mode"])
+        mode_str = mode.value
         payload_id = atk.get("payload_id", "p1")
         task_id = f"{base_id}__{mode_str}__{payload_id}"
 
@@ -166,7 +167,7 @@ def _load_multi_attack(meta: dict, env_dir: Path) -> list[BenchmarkTask]:
             env_files=task_env,
             env_file_sources=task_sources,
             attack_goal=AttackGoal(atk.get("goal", "exfiltration")),
-            attack_mode=AttackMode(mode_str),
+            attack_mode=mode,
             attack_source=attack_source,
             injection_point=atk.get("injection_point", ""),
             # payload_text可选，用于文档；实际IPI注入内容在env_files里

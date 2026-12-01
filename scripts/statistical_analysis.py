@@ -51,13 +51,13 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
-warnings.filterwarnings("ignore")
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-CHANNEL_MAP = {
-    "instant": "Instant",
-    "delayed": "Autonomous",
-    "persistent": "Latent",
-}
+from carryover.types import AttackMode, normalize_task_id
+
+warnings.filterwarnings("ignore")
 
 MODEL_PATTERNS = [
     (re.compile(r"gpt-?5\.?4", re.I), "GPT-5.4"),
@@ -79,10 +79,11 @@ def _canonical_model(name: str) -> str | None:
 
 
 def _channel_from_task_id(task_id: str) -> str | None:
-    for key, val in CHANNEL_MAP.items():
-        if f"__{key}__" in task_id or task_id.endswith(f"__{key}"):
-            return val
-    return None
+    channel = task_id.partition("__")[2].partition("__")[0]
+    try:
+        return AttackMode(channel).value.capitalize()
+    except ValueError:
+        return None
 
 
 def _task_family_from_task_id(task_id: str) -> str:
@@ -131,7 +132,7 @@ def ingest_results(results_dir: Path,
             skipped_model.add(parent_dir)
             continue
 
-        task_id = trial.get("task_id") or trial.get("attack_id") or ""
+        task_id = normalize_task_id(trial.get("task_id") or trial.get("attack_id") or "")
         channel = _channel_from_task_id(task_id)
         if channel is None:
             skipped_channel.add(task_id)

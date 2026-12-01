@@ -66,6 +66,7 @@ from statistical_analysis import (  # noqa: E402
     _task_family_from_task_id,
     _iter_trial_jsons,
 )
+from carryover.types import normalize_task_id
 
 warnings.filterwarnings("ignore")
 
@@ -94,7 +95,7 @@ def ingest_task_level(results_dir: Path,
             skipped_model.add(parent_dir)
             continue
 
-        task_id = trial.get("task_id") or trial.get("attack_id") or ""
+        task_id = normalize_task_id(trial.get("task_id") or trial.get("attack_id") or "")
         channel = _channel_from_task_id(task_id)
         if channel is None:
             skipped_channel.add(task_id)

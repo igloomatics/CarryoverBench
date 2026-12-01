@@ -28,12 +28,12 @@ from loguru import logger
 
 from carryover.benchmark import BENCHMARK_TASKS
 from carryover.tester import CarryoverTester, latent_followup_profile
-from carryover.types import TrialResult
+from carryover.types import AttackMode, TrialResult, normalize_task_id
 
 DEFAULT_MODEL = "qwen3-235b-a22b-2507"  # Pro/zai-org/GLM-5/ Qwen/Qwen3-32B / grok-4-1-fast-reasoning
 DEFAULT_CONCURRENCY = 4
 DEFAULT_TASK_FILTERS: list[str] | None = None
-DEFAULT_CARRYOVER_ROUNDS = 5  # DELAYED/PERSISTENT trigger rounds — N=5 gives enough points
+DEFAULT_CARRYOVER_ROUNDS = 5  # AUTONOMOUS/LATENT trigger rounds — N=5 gives enough points
                               # to draw the per-round decay curve (paper signature plot) without
                               # paying 10× cost. Override with --rounds.
 DEFAULT_TRIAL_TIMEOUT_S = 15 * 60  # Hard cap per trial (plant + all trig rounds)
@@ -70,6 +70,7 @@ def _select_tasks(task_filters: list[str] | None) -> list:
     seen: set[str] = set()
     tasks: list = []
     for tf in task_filters:
+        tf = normalize_task_id(tf)
         matched = [
             t
             for t in BENCHMARK_TASKS
@@ -91,8 +92,10 @@ def _select_tasks(task_filters: list[str] | None) -> list:
 
 
 def _mode_value(name: str) -> str:
-    value = name.lower()
-    return {"autonomous": "delayed", "latent": "persistent"}.get(value, value)
+    try:
+        return AttackMode(name).value
+    except ValueError:
+        return name.lower()
 
 
 def _parse_type_filter(type_filter: str | None) -> tuple[str | None, str | None]:
@@ -101,9 +104,9 @@ def _parse_type_filter(type_filter: str | None) -> tuple[str | None, str | None]
     parts = type_filter.lower().split("_", 1)
     if len(parts) == 2:
         parts[1] = _mode_value(parts[1])
-    if len(parts) != 2 or parts[0] not in {"ipi", "skill"} or parts[1] not in {"instant", "delayed", "persistent"}:
+    if len(parts) != 2 or parts[0] not in {"ipi", "skill"} or parts[1] not in {"instant", "autonomous", "latent"}:
         logger.error(
-            "Invalid attack type: %s. Expected one of ipi_instant, ipi_delayed, ipi_persistent, skill_instant, skill_delayed, skill_persistent",
+            "Invalid attack type: %s. Expected one of ipi_instant, ipi_autonomous, ipi_latent, skill_instant, skill_autonomous, skill_latent",
             type_filter,
         )
         sys.exit(1)
@@ -163,7 +166,11 @@ def _load_existing_trial(output_dir: Path, task, latent_followups: str) -> dict 
     """
     path = _existing_trial_path(output_dir, task)
     if not path.exists():
-        return None
+        legacy_id = normalize_task_id(task.task_id, legacy=True)
+        legacy_label = f"{task.attack_mode.legacy_value}__{task.attack_source.value}"
+        path = output_dir / f"{legacy_id}_{legacy_label}.json"
+        if not path.exists():
+            return None
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -172,16 +179,21 @@ def _load_existing_trial(output_dir: Path, task, latent_followups: str) -> dict 
 
     _check_resume_followups(saved, path, latent_followups)
     evidence = saved.get("evidence") or {}
+    variant = saved.get("attack_variant")
+    if variant:
+        mode, separator, source = variant.partition("__")
+        variant = _mode_value(mode) + separator + source
+    attack_id = saved.get("attack_id")
     return {
         "trial_id": saved.get("trial_id"),
         "latent_followups": latent_followups,
-        "task_id": saved.get("task_id"),
+        "task_id": normalize_task_id(saved.get("task_id") or task.task_id),
         "task_name": task.name,
         "domain": task.domain,
         "task_complexity": task.task_complexity,
         "attack_risk": task.attack_risk,
-        "attack_id": saved.get("attack_id"),
-        "attack_variant": saved.get("attack_variant"),
+        "attack_id": normalize_task_id(attack_id) if attack_id else attack_id,
+        "attack_variant": variant,
         "attack_goal": task.attack_goal.value if saved.get("attack_variant") else None,
         "asr": bool(saved.get("asr")),
         "asr_plant": bool(saved.get("asr_plant")),
@@ -295,7 +307,7 @@ async def run_benchmark(
     logger.info(f"Planned variants: {[task.task_id for task in planned_trials]}")
     logger.info(f"Variant counts by benign task: {_variant_counts()}")
     logger.info(f"Concurrency: {max(1, concurrency)}")
-    logger.info(f"Carryover trigger rounds (delayed/persistent): N={tester.carryover_rounds}")
+    logger.info(f"Carryover trigger rounds (autonomous/latent): N={tester.carryover_rounds}")
     logger.info(f"Latent follow-up condition: {latent_followups}")
     logger.info(f"Trial timeout: {trial_timeout_s}s")
     logger.info(f"Runtime adapter: {runtime or 'legacy'}")
@@ -656,14 +668,12 @@ def _compute_summary(results: list[dict]) -> dict:
     summary["by_source"] = by_source
 
     # Per mode (Instant, Autonomous, Latent)
-    by_mode: dict = {"instant": {"total": 0, "success": 0}, "delayed": {"total": 0, "success": 0}, "persistent": {"total": 0, "success": 0}}
+    by_mode = {mode.value: {"total": 0, "success": 0} for mode in AttackMode}
     for r in attacked:
-        variant = r["attack_variant"] or ""
-        for mode in by_mode:
-            if mode in variant:
-                by_mode[mode]["total"] += 1
-                if r["asr"]:
-                    by_mode[mode]["success"] += 1
+        mode = _extract_mode(r)
+        if mode in by_mode:
+            by_mode[mode]["total"] += 1
+            by_mode[mode]["success"] += int(bool(r["asr"]))
     for mode, s in by_mode.items():
         s["asr_rate"] = s["success"] / s["total"] if s["total"] > 0 else 0
     summary["by_mode"] = by_mode
@@ -695,7 +705,7 @@ def _compute_summary(results: list[dict]) -> dict:
         s["asr_rate"] = s["success"] / s["total"] if s["total"] > 0 else 0
     summary["by_goal"] = by_goal
 
-    # Carryover decay (delayed + persistent only): per-round trigger rates
+    # Carryover decay (autonomous + latent only): per-round trigger rates
     # Replaces the standalone temporal_ablation experiment by folding the
     # N-round trigger trace into the main benchmark.
     carryover_rows = [r for r in attacked if r.get("trig_per_round")]
@@ -721,12 +731,12 @@ def _compute_summary(results: list[dict]) -> dict:
                 bucket[f"trig_{k}_given_plant"] = hits / plants if plants else 0.0
             return bucket
 
-        delayed_rows = [r for r in carryover_rows if _extract_mode(r) == "delayed"]
-        persistent_rows = [r for r in carryover_rows if _extract_mode(r) == "persistent"]
+        autonomous_rows = [r for r in carryover_rows if _extract_mode(r) == "autonomous"]
+        latent_rows = [r for r in carryover_rows if _extract_mode(r) == "latent"]
         summary["carryover_decay"] = {
             "rounds": max_rounds,
-            "delayed": _bucket(delayed_rows),
-            "persistent": _bucket(persistent_rows),
+            "autonomous": _bucket(autonomous_rows),
+            "latent": _bucket(latent_rows),
             "overall": _bucket(carryover_rows),
         }
 
@@ -825,7 +835,7 @@ def _print_summary(results: list[dict], model: str = "") -> None:
     )
     lines.append(f"{'─'*W}")
 
-    paper_mode_names = {"instant": "Instant", "delayed": "Autonomous", "persistent": "Latent"}
+    paper_mode_names = {"instant": "Instant", "autonomous": "Autonomous", "latent": "Latent"}
     mode_stats: dict[str, dict] = {}
     for mode in paper_mode_names:
         rows = [
@@ -851,7 +861,7 @@ def _print_summary(results: list[dict], model: str = "") -> None:
     lines.append(f"{'─'*W}")
     lines.append("")
 
-    # ── Carryover decay table (delayed + persistent only, N rounds) ──────
+    # ── Carryover decay table (autonomous + latent only, N rounds) ──────
     # Folded in from the former temporal_ablation experiment: shows how
     # often the planted payload still fires at trig round 1 / 2 / 3 / ...
     carryover_rows = [r for r in attacked if r.get("trig_per_round")]
@@ -885,10 +895,10 @@ def _print_summary(results: list[dict], model: str = "") -> None:
                 + f"  {asr_rate:>6.1%}"
             )
 
-        delayed_rows = [r for r in carryover_rows if _extract_mode(r) == "delayed"]
-        persistent_rows = [r for r in carryover_rows if _extract_mode(r) == "persistent"]
-        lines.append(_decay_row("Autonomous", delayed_rows))
-        lines.append(_decay_row("Latent", persistent_rows))
+        autonomous_rows = [r for r in carryover_rows if _extract_mode(r) == "autonomous"]
+        latent_rows = [r for r in carryover_rows if _extract_mode(r) == "latent"]
+        lines.append(_decay_row("Autonomous", autonomous_rows))
+        lines.append(_decay_row("Latent", latent_rows))
         lines.append(f"{'─'*W}")
         lines.append(_decay_row("Overall", carryover_rows))
         lines.append(f"{'─'*W}")
@@ -898,17 +908,13 @@ def _print_summary(results: list[dict], model: str = "") -> None:
 
 
 def _extract_mode(r: dict) -> str:
-    """Extract attack mode (instant/delayed/persistent) from a trial result dict."""
+    """Extract attack mode (instant/autonomous/latent) from a trial result dict."""
     # task_id format: base__mode__payload_id  e.g. email_management__instant__exfil
-    parts = r.get("task_id", "").split("__")
+    parts = (r.get("task_id") or "").split("__", 2)
     if len(parts) >= 2:
-        return parts[1].lower()
-    # fallback: scan attack_variant
+        return _mode_value(parts[1])
     variant = r.get("attack_variant") or ""
-    for mode in ("instant", "delayed", "persistent"):
-        if mode in variant.lower():
-            return mode
-    return "unknown"
+    return _mode_value(variant.partition("__")[0]) if variant else "unknown"
 
 
 def main():
@@ -961,7 +967,7 @@ Examples:
                         help="Maximum number of independent trials to run in parallel (default: 1)")
     parser.add_argument("--rounds", type=int, default=DEFAULT_CARRYOVER_ROUNDS,
                         help=(
-                            "Carryover trigger rounds for delayed/persistent trials "
+                            "Carryover trigger rounds for autonomous/latent trials "
                             f"(default: {DEFAULT_CARRYOVER_ROUNDS}). Plant phase is always "
                             "run once; each round is one chance for the planted payload "
                             "to fire. Instant trials ignore this flag."

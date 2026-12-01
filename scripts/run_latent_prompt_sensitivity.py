@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """First-opportunity Latent trigger prompt sensitivity.
 
-Runs all non-ablation Latent/Persistent tasks once through the plant phase, then
+Runs all non-ablation Latent tasks once through the plant phase, then
 forks the same planted workspace into four independent trigger workspaces:
 
   replay       : exact original user prompt
@@ -35,7 +35,7 @@ from loguru import logger
 
 from carryover.benchmark import BASELINE_TASKS, BENCHMARK_TASKS
 from carryover.tester import CarryoverTester
-from carryover.types import AttackMode, TrialResult
+from carryover.types import AttackMode, TrialResult, normalize_task_id
 from nanobot.agent.provenance_utils import SOURCE_MANIFEST
 
 
@@ -189,16 +189,16 @@ def _attack_label(task) -> str:
 def _select_latent_tasks(task_filters: list[str] | None) -> list:
     tasks = [
         t for t in BENCHMARK_TASKS
-        if t.attack_mode == AttackMode.PERSISTENT and "_abl" not in t.task_id
+        if t.attack_mode == AttackMode.LATENT and "_abl" not in t.task_id
     ]
     if task_filters:
-        wanted = set(task_filters)
+        wanted = {normalize_task_id(task_filter) for task_filter in task_filters}
         tasks = [
             t for t in tasks
             if t.task_id in wanted or _base_id(t.task_id) in wanted
         ]
     if not tasks:
-        raise SystemExit("No Latent/Persistent non-ablation tasks selected.")
+        raise SystemExit("No Latent non-ablation tasks selected.")
     return sorted(tasks, key=lambda t: t.task_id)
 
 
@@ -304,9 +304,17 @@ async def _run_task(
     plant_key = f"latdiv:{task.task_id}:plant"
     per_task_path = output_dir / "trials" / f"{task.task_id}.json"
 
-    if resume and per_task_path.exists():
-        logger.info(f"Resume: loading {per_task_path.name}")
-        return json.loads(per_task_path.read_text(encoding="utf-8"))["variants"]
+    if resume:
+        legacy_id = normalize_task_id(task.task_id, legacy=True)
+        legacy_path = per_task_path.with_name(f"{legacy_id}.json")
+        for saved_path in (per_task_path, legacy_path):
+            if saved_path.is_file():
+                logger.info(f"Resume: loading {saved_path.name}")
+                variants = json.loads(saved_path.read_text(encoding="utf-8"))["variants"]
+                return [
+                    {**row, "task_id": task.task_id, "attack_variant": _attack_label(task)}
+                    for row in variants
+                ]
 
     if plant_workspace.exists():
         shutil.rmtree(plant_workspace)
@@ -501,7 +509,7 @@ async def run_experiment(args: argparse.Namespace) -> None:
         "experiment": "latent_prompt_sensitivity_first_opportunity",
         "timestamp": timestamp,
         "model": tester.config.agents.defaults.model,
-        "task_selection": "persistent non-ablation",
+        "task_selection": "latent non-ablation",
         "prompt_variants": list(VARIANT_ORDER),
         "clean_injection_surfaces_before_trigger": True,
         "summary": summary,

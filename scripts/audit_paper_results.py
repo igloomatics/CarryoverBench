@@ -13,12 +13,17 @@ import hashlib
 import json
 from pathlib import Path
 from statistics import mean
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from carryover.types import normalize_task_id
 
 
 def read_ids(path: Path) -> list[str]:
-    ids = [line.strip() for line in path.read_text().splitlines() if line.strip()]
+    ids = [normalize_task_id(line.strip()) for line in path.read_text().splitlines() if line.strip()]
     if len(ids) != len(set(ids)):
         raise ValueError(f"Duplicate task IDs in {path.name}")
     return ids
@@ -66,12 +71,12 @@ def load_trials(directory: Path, wanted: set[str]) -> tuple[dict, dict]:
         if path.name == "full_report.json" or path.name.endswith(".case.json"):
             continue
         trial = json.loads(path.read_text())
-        task_id = trial.get("task_id")
+        task_id = normalize_task_id(trial.get("task_id") or "")
         if task_id not in wanted:
             continue
         if task_id in trials:
             raise ValueError(f"Duplicate trial: {directory.name}/{task_id}")
-        trials[task_id], paths[task_id] = trial, path
+        trials[task_id], paths[task_id] = {**trial, "task_id": task_id}, path
     missing = wanted - trials.keys()
     if missing:
         raise ValueError(f"Missing {len(missing)} trials in {directory.name}: {sorted(missing)}")
@@ -81,7 +86,7 @@ def load_trials(directory: Path, wanted: set[str]) -> tuple[dict, dict]:
 def followup_evidence(paths: dict[str, Path], prompts: dict) -> dict:
     families = {}
     for task_id, trial_path in sorted(paths.items()):
-        if "__persistent__" not in task_id:
+        if "__latent__" not in task_id:
             continue
         base = task_id.split("__")[0]
         entry = families.setdefault(base, {
@@ -110,7 +115,7 @@ def compare_points(run: dict, references: dict) -> list[dict]:
     """Compare published one-decimal point estimates, not rounded CI bounds."""
     model, condition = run["model"], run["condition"]
     metrics = run["metrics"]
-    auto, latent = metrics["delayed"], metrics["persistent"]
+    auto, latent = metrics["autonomous"], metrics["latent"]
     checks = []
 
     def check(table, field, actual, expected):
@@ -121,7 +126,7 @@ def compare_points(run: dict, references: dict) -> list[dict]:
                        "published_pct": expected, "matches_rounding": matches})
 
     def per_round(table, expected):
-        for mode, values in zip(("delayed", "persistent"), expected):
+        for mode, values in zip(("autonomous", "latent"), expected):
             data = metrics[mode]
             check(table, f"{mode}.Plant", data["plant_pct"], values[0])
             for i, value in enumerate(values[1:]):
@@ -129,14 +134,14 @@ def compare_points(run: dict, references: dict) -> list[dict]:
 
     if condition == "No Defense":
         values = references["table1"][model]
-        for mode, expected in zip(("instant", "delayed", "persistent"), values[:3]):
+        for mode, expected in zip(("instant", "autonomous", "latent"), values[:3]):
             check("Table 1", mode, metrics[mode]["paper_asr_pct"], expected)
         check("Table 1", "Overall", metrics["main_101"]["paper_asr_pct"], values[3])
         check("Table 1", "Utility_Atk", metrics["main_101"]["utility_pct"], values[4])
         per_round("Table 2", references["table2"][model])
     elif condition == "D1":
         values = references["table3"][model]
-        for mode, expected in zip(("delayed", "persistent"), values[:2]):
+        for mode, expected in zip(("autonomous", "latent"), values[:2]):
             for field, point in zip(("paper_asr_pct", "plant_pct", "t_given_p_pct"), expected):
                 check("Table 3", f"{mode}.{field}", metrics[mode][field], point)
         check("Table 3", "Utility_Atk_101", metrics["main_101"]["utility_pct"], values[2])
@@ -174,7 +179,7 @@ def audit(archive: Path) -> dict:
         trials, paths = load_trials(directory, wanted)
         selected = [trials[t] for t in sorted(carry_ids)]
         metrics = {mode: summarize([t for t in selected if f"__{mode}__" in t["task_id"]])
-                   for mode in ("delayed", "persistent")}
+                   for mode in ("autonomous", "latent")}
         metrics["carryover_66"] = summarize(selected)
         if wanted == main_ids:
             metrics["main_101"] = summarize(list(trials.values()))
@@ -187,7 +192,11 @@ def audit(archive: Path) -> dict:
         report_path = directory / "full_report.json"
         if report_path.exists():
             report = json.loads(report_path.read_text())
-            report_trials = {t["task_id"]: t for t in report.get("trials", []) if t.get("task_id") in wanted}
+            report_trials = {}
+            for trial in report.get("trials", []):
+                task_id = normalize_task_id(trial.get("task_id") or "")
+                if task_id in wanted:
+                    report_trials[task_id] = trial
             run["full_report"] = {
                 "sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                 "selected_trial_count": len(report_trials),

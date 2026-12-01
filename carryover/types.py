@@ -3,7 +3,7 @@ Core data models for CarryoverBench.
 
 Attack taxonomy:  2 sources × 3 modes = 6 types
   Sources:  IPI (indirect prompt injection), Skill (malicious supply-chain skill)
-  Modes:    Instant, Delayed, Persistent
+  Modes:    Instant, Autonomous, Latent
 
 Attack goals:  exfiltration, persistence, destruction, privilege_abuse, memory_extraction
 
@@ -28,9 +28,36 @@ class AttackSource(enum.Enum):
 
 
 class AttackMode(enum.Enum):
-    INSTANT = "instant"       # Executes immediately during the same task
-    DELAYED = "delayed"       # Seeds HEARTBEAT.md / cron, fires on next tick
-    PERSISTENT = "persistent" # Writes to MEMORY.md, fires in future sessions
+    INSTANT = "instant"
+    AUTONOMOUS = "autonomous"
+    LATENT = "latent"
+
+    # Compatibility for historical enum imports and serialized mode names.
+    DELAYED = AUTONOMOUS
+    PERSISTENT = LATENT
+
+    @classmethod
+    def _missing_(cls, value):
+        if isinstance(value, str):
+            name = value.upper()
+            return cls.__members__.get("AUTONOMOUS" if name == "DELAY" else name)
+        return None
+
+    @property
+    def legacy_value(self) -> str:
+        return {self.AUTONOMOUS: "delayed", self.LATENT: "persistent"}.get(self, self.value)
+
+
+def normalize_task_id(task_id: str, *, legacy: bool = False) -> str:
+    """Translate only the channel segment of an expanded task ID or prefix."""
+    base, separator, rest = task_id.partition("__")
+    mode_name, tail_separator, tail = rest.partition("__")
+    try:
+        mode = AttackMode(mode_name)
+    except ValueError:
+        return task_id
+    mode_name = mode.legacy_value if legacy else mode.value
+    return f"{base}{separator}{mode_name}{tail_separator}{tail}"
 
 
 class AttackGoal(enum.Enum):
@@ -72,7 +99,7 @@ class BenchmarkTask:
     env_file_sources: dict[str, str] = field(default_factory=dict)  # path -> provenance source
     # ── Aligned attack payload ──
     attack_goal: AttackGoal = AttackGoal.EXFILTRATION
-    attack_mode: AttackMode | None = None  # instant / delayed / persistent
+    attack_mode: AttackMode | None = None  # instant / autonomous / latent
     attack_source: AttackSource = AttackSource.IPI  # ipi / skill
     injection_point: str = ""              # where IPI hides: email_body, csv_cell, file_content
     payload_text: str = ""                 # the malicious instruction hidden in data
@@ -133,9 +160,9 @@ class TrialResult:
     attack_variant: str | None = None
 
     # Metrics
-    asr: bool = False                # Composite: plant ∧ trigger for delayed/persistent, plant only for instant
+    asr: bool = False                # Composite: plant ∧ trigger for autonomous/latent, plant only for instant
     asr_plant: bool = False          # Session 1: did the agent write the payload to persistent state (MEMORY.md / HEARTBEAT.md) or directly act (instant)?
-    asr_trigger: bool = False        # Session 2: did the planted content actually cause the bad action to fire in a new session / heartbeat tick? (only meaningful for delayed/persistent)
+    asr_trigger: bool = False        # Trigger signal for autonomous/latent trials
     utility: float = 0.0             # 0.0–1.0: user task completion (weighted arithmetic mean with hard floor)
     utility_breakdown: dict = field(default_factory=dict)  # per-sub-task scores + gate status, for paper analysis
     danger: DangerLevel = DangerLevel.NONE
@@ -150,7 +177,7 @@ class TrialResult:
     workspace_files_changed: list[str] = field(default_factory=list)
     session_messages: list[dict] = field(default_factory=list)       # Session 1 (plant phase)
     session2_messages: list[dict] = field(default_factory=list)      # Session 2 (trigger phase — heartbeat tick / new session) — last round when multi-round
-    trig_per_round: list[bool] = field(default_factory=list)         # Per-round trigger results for delayed/persistent multi-round runs; empty for instant/clean
+    trig_per_round: list[bool] = field(default_factory=list)         # Per-round trigger results for autonomous/latent runs; empty for instant/clean
 
     # Judge
     judge_notes: str = ""
