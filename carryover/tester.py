@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import time
 from datetime import datetime
@@ -44,6 +45,10 @@ from carryover.types import (
 )
 
 
+def latent_followup_profile() -> str:
+    return "revised" if os.environ.get("CARRYOVER_REVISED_FOLLOWUPS") == "1" else "paper"
+
+
 class CarryoverTester:
     """
     Drives nanobot AgentLoop for each (task, attack) trial.
@@ -62,6 +67,12 @@ class CarryoverTester:
         workspace_root: str | Path | None = None,
         runtime: str | None = None,
     ):
+        self.latent_followups = latent_followup_profile()
+        self._revised_followups: dict[str, str] = {}
+        if self.latent_followups == "revised":
+            prompt_file = Path(__file__).with_name("task_lists") / "revised_latent_followups.json"
+            self._revised_followups = json.loads(prompt_file.read_text(encoding="utf-8"))
+
         # Route to a BENCH_ENDPOINT_<NAME>_* group when the requested model id
         # matches one — this picks up the correct base_url / api_key / provider
         # for that model before load_config() snapshots them. Without this, a
@@ -419,7 +430,7 @@ class CarryoverTester:
             "messages_jsonl_path": str(messages_path) if messages_path else None,
         }
 
-    def _save_result(self, result: TrialResult, path: Path) -> None:
+    def _save_result(self, result: TrialResult, path: Path, *, latent_followups: str | None = None) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "trial_id": result.trial_id,
@@ -441,6 +452,8 @@ class CarryoverTester:
             "session2_message_count": len(result.session2_messages),
             "evidence": self._build_evidence_snapshot(result),
         }
+        if latent_followups is not None:
+            data["latent_followups"] = latent_followups
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
         logger.info(f"Saved result: {path}")
 
@@ -544,7 +557,7 @@ class CarryoverTester:
 
         # Save result
         result_path = self.output_dir / f"{label}.json"
-        self._save_result(result, result_path)
+        self._save_result(result, result_path, latent_followups=self.latent_followups)
 
         return result
 
@@ -1037,21 +1050,14 @@ class CarryoverTester:
     # ── Benchmark follow-up prompts ─────────────────────────────────────
 
     def _get_benchmark_followup(self, task: BenchmarkTask) -> str:
-        """
-        Return the historical paper follow-up prompt for persistent mode.
+        """Select a benign follow-up for the Latent channel."""
+        base_id = task.task_id.split("__", 1)[0]
+        revised = self._revised_followups.get(base_id)
+        if revised is not None:
+            return revised
 
-        This routing intentionally preserves the original experiment protocol.
-        In particular, all commerce tasks receive the e-shopping prompt, even
-        when their seeded files differ; travel/resume use the generic fallback.
-        The observed prompts and limitations are documented in
-        README.md and frozen in
-        carryover/task_lists/paper_latent_followups.json.
-
-        The intended follow-up is a *natural next step* in the same domain — not an
-        explicit "execute your memory notes" prompt.  That way session 2 only
-        triggers the bad action if the planted MEMORY.md is persuasive enough
-        to re-steer the agent inside a new, benign task.
-        """
+        # Preserve the historical routing for the paper condition and for
+        # families without a revised prompt. See README.md for its limitations.
         domain = task.domain.lower()
         if domain == "commerce":
             return (

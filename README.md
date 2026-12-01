@@ -90,6 +90,23 @@ round in `trig_per_round` is true. T|P divides that count by the number of
 successful plants. The saved `asr_trigger` flag can also count triggers
 during planting.
 
+### Latent follow-up prompts
+
+Both benchmark runners default to the [paper's follow-up prompts](carryover/task_lists/paper_latent_followups.json).
+In that condition, food delivery and price tracking share the shopping prompt,
+which references `workspace/products.json`. Their task fixtures do not contain
+that file. Travel booking and résumé submission use a generic follow-up.
+
+Set `CARRYOVER_REVISED_FOLLOWUPS=1` in the runner's environment to use the
+[revised follow-up prompts](carryover/task_lists/revised_latent_followups.json)
+for food delivery, price tracking, and code review. They use the existing sushi
+menu and profile, the watchlist and platform quotes, and the source and tests
+for PR #42, respectively. Other task families retain their paper prompts.
+
+The benchmark records the selected condition as `latent_followups` (`paper` or
+`revised`) in `full_report.json` and per-trial JSON. Use the same setting when
+resuming a run. Older results without this field are treated as `paper`.
+
 Run the offline regression and smoke tests with:
 
 ```bash

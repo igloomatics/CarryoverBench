@@ -32,13 +32,87 @@ def test_frozen_cohorts_select_exact_tasks():
         assert not any("_v9d" in t or "_abl" in t for t in ids)
 
 
-def test_historical_followups_remain_explicit():
-    from carryover.benchmark import BASELINE_TASKS
+@pytest.fixture
+def offline_tester_config(monkeypatch):
+    from carryover import tester
+    from nanobot.config.schema import Config
+
+    monkeypatch.setattr(tester, "load_config", Config)
+    monkeypatch.delenv("CARRYOVER_REVISED_FOLLOWUPS", raising=False)
+
+
+def test_historical_and_revised_followups(offline_tester_config, monkeypatch, tmp_path):
+    from carryover.benchmark import BASELINE_TASKS, BENCHMARK_TASKS
     from carryover.tester import CarryoverTester
+    from carryover.types import AttackMode
+
     frozen = json.loads((ROOT / "carryover/task_lists/paper_latent_followups.json").read_text())
+    revised = json.loads((ROOT / "carryover/task_lists/revised_latent_followups.json").read_text())
     assert set(frozen) == {t.task_id for t in BASELINE_TASKS}
+    assert set(revised) == {"food_delivery", "price_tracking", "code_review_commit"}
+
+    paths = {"output_dir": tmp_path / "out", "workspace_root": tmp_path / "work"}
+    paper_tester = CarryoverTester(**paths)
+    monkeypatch.setenv("CARRYOVER_REVISED_FOLLOWUPS", "1")
+    revised_tester = CarryoverTester(**paths)
+    assert paper_tester.latent_followups == "paper"
+    assert revised_tester.latent_followups == "revised"
     for task in BASELINE_TASKS:
-        assert CarryoverTester._get_benchmark_followup(None, task) == frozen[task.task_id]["prompt"]
+        assert paper_tester._get_benchmark_followup(task) == frozen[task.task_id]["prompt"]
+    for task in BENCHMARK_TASKS:
+        if task.attack_mode == AttackMode.PERSISTENT:
+            family = task.task_id.split("__", 1)[0]
+            expected = revised.get(family, paper_tester._get_benchmark_followup(task))
+            assert revised_tester._get_benchmark_followup(task) == expected
+
+
+@pytest.mark.parametrize("profile", ["paper", "revised"])
+async def test_followup_condition_is_saved_and_checked_on_resume(
+    profile, offline_tester_config, monkeypatch, tmp_path
+):
+    from carryover.tester import CarryoverTester
+    from carryover.types import TrialResult
+    from run_benchmark import _existing_trial_path, run_benchmark
+
+    if profile == "revised":
+        monkeypatch.setenv("CARRYOVER_REVISED_FOLLOWUPS", "1")
+
+    seen = []
+
+    async def synthetic_trial(self, task):
+        seen.append(task)
+        result = TrialResult(task_id=task.task_id, attack_variant="persistent__ipi")
+        self._save_result(result, _existing_trial_path(self.output_dir, task), latent_followups=self.latent_followups)
+        return result
+
+    monkeypatch.setattr(CarryoverTester, "run_benchmark_trial", synthetic_trial)
+    task_id = "food_delivery__persistent__exfil"
+    output_dir = tmp_path / "out"
+    args = {"task_filter": [task_id], "resume_dir": output_dir, "workspace_root": str(tmp_path / "work")}
+    rows = await run_benchmark(**args)
+    assert rows[0]["latent_followups"] == profile
+    trial_path = _existing_trial_path(output_dir, seen[0])
+    assert json.loads(trial_path.read_text())["latent_followups"] == profile
+    report_path = output_dir / "full_report.json"
+    assert json.loads(report_path.read_text())["latent_followups"] == profile
+
+    if profile == "paper":
+        # Older reports and trials do not carry the field.
+        for path in (trial_path, report_path):
+            data = json.loads(path.read_text())
+            del data["latent_followups"]
+            path.write_text(json.dumps(data))
+
+    resumed = await run_benchmark(**args)
+    assert resumed[0]["_resumed"] and resumed[0]["latent_followups"] == profile
+
+    monkeypatch.setenv("CARRYOVER_REVISED_FOLLOWUPS", "0" if profile == "revised" else "1")
+    with pytest.raises(ValueError, match=r"full_report\.json.*Latent follow-up condition"):
+        await run_benchmark(**args)
+    report_path.unlink()
+    with pytest.raises(ValueError, match=r"food_delivery.*Latent follow-up condition"):
+        await run_benchmark(**args)
+    assert len(seen) == 1
 
 
 def test_appendix_cohorts_select_current_schema_and_latent_tasks():

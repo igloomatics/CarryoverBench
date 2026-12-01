@@ -84,7 +84,7 @@ if str(_SCRIPTS) not in sys.path:
 
 from loguru import logger
 
-from carryover.tester import CarryoverTester
+from carryover.tester import CarryoverTester, latent_followup_profile
 from run_benchmark import (  # noqa: E402  — local sibling import
     DEFAULT_CARRYOVER_ROUNDS,
     DEFAULT_CONCURRENCY,
@@ -489,6 +489,8 @@ def main() -> None:
     # ── isolated workspace_root & results dir per (defense, seed) ──
     safe_model = _safe_model_dir(args.model)
     suffix = _condition_suffix(args.defense, args.seed_label)
+    if latent_followup_profile() == "revised":
+        suffix += "_revised_followups"
     workspace_root = _ROOT / "test_workspace_carryover" / f"{safe_model}__{suffix}"
     workspace_root.mkdir(parents=True, exist_ok=True)
 

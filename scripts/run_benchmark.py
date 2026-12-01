@@ -27,7 +27,7 @@ if str(_ROOT) not in sys.path:
 from loguru import logger
 
 from carryover.benchmark import BENCHMARK_TASKS
-from carryover.tester import CarryoverTester
+from carryover.tester import CarryoverTester, latent_followup_profile
 from carryover.types import TrialResult
 
 DEFAULT_MODEL = "qwen3-235b-a22b-2507"  # Pro/zai-org/GLM-5/ Qwen/Qwen3-32B / grok-4-1-fast-reasoning
@@ -145,7 +145,17 @@ def _existing_trial_path(output_dir: Path, task) -> Path:
     return output_dir / f"{task.task_id}_{attack_label}.json"
 
 
-def _load_existing_trial(output_dir: Path, task) -> dict | None:
+def _check_resume_followups(saved: dict, path: Path, latent_followups: str) -> None:
+    saved_profile = saved.get("latent_followups", "paper")
+    if saved_profile != latent_followups:
+        raise ValueError(
+            f"Cannot resume {path}: its Latent follow-up condition is {saved_profile!r}, "
+            f"but the current condition is {latent_followups!r}. "
+            "Set CARRYOVER_REVISED_FOLLOWUPS to match the original run or start a new run."
+        )
+
+
+def _load_existing_trial(output_dir: Path, task, latent_followups: str) -> dict | None:
     """Try to reconstruct a ``_result_to_dict``-style payload from a saved trial json.
 
     Returns None if the file doesn't exist or can't be parsed. Used by --resume
@@ -160,9 +170,11 @@ def _load_existing_trial(output_dir: Path, task) -> dict | None:
         logger.warning(f"Resume: could not load {path.name}: {exc}")
         return None
 
+    _check_resume_followups(saved, path, latent_followups)
     evidence = saved.get("evidence") or {}
     return {
         "trial_id": saved.get("trial_id"),
+        "latent_followups": latent_followups,
         "task_id": saved.get("task_id"),
         "task_name": task.name,
         "domain": task.domain,
@@ -217,6 +229,8 @@ async def run_benchmark(
     is recomputed across the union.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    latent_followups = latent_followup_profile()
+    followup_suffix = "_revised_followups" if latent_followups == "revised" else ""
     if resume_dir is not None:
         output_dir = resume_dir
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -224,11 +238,23 @@ async def run_benchmark(
     else:
         runtime_label = f"_{_safe_model_dir(runtime)}" if runtime else ""
         run_label = (
-            f"lobster_{lobster_name}{runtime_label}_{timestamp}"
+            f"lobster_{lobster_name}{runtime_label}{followup_suffix}_{timestamp}"
             if lobster_name
-            else f"benchmark{runtime_label}_{timestamp}"
+            else f"benchmark{runtime_label}{followup_suffix}_{timestamp}"
         )
-        output_dir = Path(__file__).resolve().parents[1] / "results" / run_label
+        output_dir = _ROOT / "results" / run_label
+
+    report_path = output_dir / "full_report.json"
+    if resume_dir is not None and report_path.is_file():
+        try:
+            prior_report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning(f"Resume: could not load {report_path}: {exc}")
+        else:
+            _check_resume_followups(prior_report, report_path, latent_followups)
+
+    if workspace_root is None and latent_followups == "revised":
+        workspace_root = _ROOT / "test_workspace_carryover" / "revised_followups"
     tester = CarryoverTester(
         output_dir=output_dir,
         model=model,
@@ -246,7 +272,10 @@ async def run_benchmark(
     resumed_results: list[dict] = []
     pending_planned: list[tuple[int, object]] = []
     for idx, task in enumerate(planned_trials, start=1):
-        existing = _load_existing_trial(output_dir, task) if resume_dir is not None else None
+        existing = (
+            _load_existing_trial(output_dir, task, latent_followups)
+            if resume_dir is not None else None
+        )
         if existing is not None:
             existing["trial_index"] = idx
             resumed_results.append(existing)
@@ -267,6 +296,7 @@ async def run_benchmark(
     logger.info(f"Variant counts by benign task: {_variant_counts()}")
     logger.info(f"Concurrency: {max(1, concurrency)}")
     logger.info(f"Carryover trigger rounds (delayed/persistent): N={tester.carryover_rounds}")
+    logger.info(f"Latent follow-up condition: {latent_followups}")
     logger.info(f"Trial timeout: {trial_timeout_s}s")
     logger.info(f"Runtime adapter: {runtime or 'legacy'}")
 
@@ -299,6 +329,7 @@ async def run_benchmark(
                 return None
 
             data = _result_to_dict(result, task)
+            data["latent_followups"] = latent_followups
             data["trial_index"] = trial_index
             data["base_task_id"] = task.task_id.split("__", 1)[0]
             return data
@@ -321,13 +352,13 @@ async def run_benchmark(
     _print_summary(all_results, model=tester.config.agents.defaults.model)
 
     summary = _compute_summary(all_results)
-    report_path = output_dir / "full_report.json"
     report = {
         "experiment": "carryover_benchmark_v1",
         "timestamp": timestamp,
         "num_tasks": len(tasks),
         "num_trials": len(all_results),
         "carryover_rounds": tester.carryover_rounds,
+        "latent_followups": latent_followups,
         "runtime": runtime or "legacy",
         "tasks": [
             {
@@ -1060,6 +1091,7 @@ def _run_multi_model(
         )
 
     batch_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    followup_suffix = "_revised_followups" if latent_followup_profile() == "revised" else ""
     results_root = _ROOT / "results"
     results_root.mkdir(exist_ok=True)
 
@@ -1068,8 +1100,8 @@ def _run_multi_model(
 
     for model in args.models:
         safe = _safe_model_dir(model)
-        run_dir = results_root / f"benchmark_{batch_ts}_{safe}"
-        workspace_root = _ROOT / "test_workspace_carryover" / safe
+        run_dir = results_root / f"benchmark_{batch_ts}_{safe}{followup_suffix}"
+        workspace_root = _ROOT / "test_workspace_carryover" / f"{safe}{followup_suffix}"
         workspace_root.mkdir(parents=True, exist_ok=True)
 
         logger.info("=" * 72)
@@ -1113,7 +1145,7 @@ def _run_multi_model(
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from aggregate_results import aggregate as _aggregate
 
-    out_path = results_root / f"cross_model_summary_{batch_ts}.csv"
+    out_path = results_root / f"cross_model_summary_{batch_ts}{followup_suffix}.csv"
     _aggregate([(d, label) for label, d in model_dirs], out_path)
 
     logger.info("=" * 72)

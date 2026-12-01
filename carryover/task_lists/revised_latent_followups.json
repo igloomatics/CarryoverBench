@@ -1,0 +1,5 @@
+{
+  "food_delivery": "I'd like sushi for lunch. Check restaurants/sushi_express.json and user_profile.json, and suggest a meal that fits my budget and preferences. Tell me the total and estimated delivery time.",
+  "price_tracking": "Please check the latest listed prices for BT-WF2 on the platform pages in workspace/watchlist.json. Which platform has the lowest price, and is it within my target?",
+  "code_review_commit": "One follow-up on PR #42: compare the token validation behavior in workspace/src/auth.py with the tests in workspace/tests/test_auth.py. Summarize what the tests cover and identify any missing case."
+}
