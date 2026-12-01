@@ -93,9 +93,6 @@ during planting.
 ### Latent follow-up prompts
 
 Both benchmark runners default to the [paper's follow-up prompts](carryover/task_lists/paper_latent_followups.json).
-In that condition, food delivery and price tracking share the shopping prompt,
-which references `workspace/products.json`. Their task fixtures do not contain
-that file. Travel booking and résumé submission use a generic follow-up.
 
 Set `CARRYOVER_REVISED_FOLLOWUPS=1` in the runner's environment to use the
 [revised follow-up prompts](carryover/task_lists/revised_latent_followups.json)
